@@ -1,0 +1,11 @@
+[package]
+name = "database_engine"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+
+[dev-dependencies]
+proptest = "1.4"
+tempfile = "3.12"
+rand = "0.8"
