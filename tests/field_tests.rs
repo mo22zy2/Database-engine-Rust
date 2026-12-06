@@ -1,9 +1,7 @@
+// Tests for Field: construction, nulls, serialization, and comparison.
+
 use database_engine::storage::page::field::{Field, FieldError, FieldType};
 use std::cmp::Ordering;
-
-// ------------------------------------------------------------
-// Construction / getters
-// ------------------------------------------------------------
 
 #[test]
 fn field_typed_constructors_set_type_and_value() {
@@ -45,10 +43,6 @@ fn wrong_type_getter_returns_type_mismatch() {
     assert_eq!(s.get_value_int(), Err(FieldError::TypeMismatch));
 }
 
-// ------------------------------------------------------------
-// Field sizes
-// ------------------------------------------------------------
-
 #[test]
 fn field_size_matches_type() {
     assert_eq!(Field::new_int(0).get_field_size(), 4);
@@ -58,10 +52,6 @@ fn field_size_matches_type() {
     assert_eq!(Field::new_string("abcd").get_field_size(), 4);
     assert_eq!(Field::null(FieldType::Int).get_field_size(), 0);
 }
-
-// ------------------------------------------------------------
-// Serialization round-trips
-// ------------------------------------------------------------
 
 #[test]
 fn serialize_deserialize_round_trip_all_types() {
@@ -96,12 +86,11 @@ fn serialize_deserialize_round_trip_all_types() {
 
 #[test]
 fn deserialize_rejects_invalid_buffers() {
-    // Too short.
+
     assert!(Field::deserialize_field(&[b'I']).is_err());
     assert!(Field::deserialize_field(&[b'I', 0]).is_err());
     assert!(Field::deserialize_field(&[b'I', 0, 0, 0, 0]).is_err());
 
-    // Bad type byte.
     let mut buf = Field::new_int(1).serialize_field();
     buf[0] = b'X';
     assert_eq!(
@@ -109,26 +98,22 @@ fn deserialize_rejects_invalid_buffers() {
         Err(FieldError::InvalidType)
     );
 
-    // Negative size.
     let mut buf = Field::new_int(1).serialize_field();
     buf[2..6].copy_from_slice(&(-1i32).to_le_bytes());
     assert!(Field::deserialize_field(&buf).is_err());
 
-    // Truncated int payload.
     let mut buf = Field::new_int(1).serialize_field();
-    buf.truncate(6); // type + null + size, no payload
+    buf.truncate(6);
     assert!(Field::deserialize_field(&buf).is_err());
 
-    // Bad UTF-8 for a string.
     let mut buf = Field::new_string("ok").serialize_field();
     buf[0] = b'S';
     buf[2..6].copy_from_slice(&(2i32).to_le_bytes());
     buf[6..8].copy_from_slice(b"\xff\xfe");
     assert!(Field::deserialize_field(&buf).is_err());
 
-    // Null with non-zero size is invalid.
     let mut buf = Field::new_int(1).serialize_field();
-    buf[1] = 1; // mark null
+    buf[1] = 1;
     buf[2..6].copy_from_slice(&(4i32).to_le_bytes());
     assert!(Field::deserialize_field(&buf).is_err());
 }
@@ -138,10 +123,6 @@ fn get_serialized_size_is_consistent() {
     let f = Field::new_string("hi");
     assert_eq!(f.get_serialized_size(), 1 + 1 + 4 + 2);
 }
-
-// ------------------------------------------------------------
-// Comparison
-// ------------------------------------------------------------
 
 #[test]
 fn compare_same_type_returns_ordering() {

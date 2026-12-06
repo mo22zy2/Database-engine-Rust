@@ -1,10 +1,9 @@
+// Field: a single typed value in a tuple.
+// Supports Int, Double, Bool, String, and typed nulls.
+// Provides value access, binary serialization, and type-aware comparison.
 
 use std::cmp::Ordering;
 use std::fmt;
-
-// ==========================================
-// Field Type
-// ==========================================
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FieldType {
@@ -14,10 +13,6 @@ pub enum FieldType {
     String,
 }
 
-// ==========================================
-// Field Value
-// ==========================================
-
 #[derive(Debug, Clone, PartialEq)]
 enum FieldValue {
     Int(i32),
@@ -26,19 +21,11 @@ enum FieldValue {
     String(String),
 }
 
-// ==========================================
-// Field Struct
-// ==========================================
-
 #[derive(Debug, Clone)]
 pub struct Field {
     field_type: FieldType,
     value: Option<FieldValue>,
 }
-
-// ==========================================
-// Errors
-// ==========================================
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum FieldError {
@@ -382,10 +369,6 @@ impl fmt::Display for Field {
         }
     }
 }
-
-// ==========================================
-// Comparison Operators
-// ==========================================
 
 impl PartialEq for Field {
 

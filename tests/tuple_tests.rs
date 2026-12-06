@@ -1,3 +1,5 @@
+// Tests for Tuple: construction, size, serialization, and invalid buffers.
+
 use database_engine::storage::page::field::{Field, FieldType};
 use database_engine::storage::page::tuple::Tuple;
 
@@ -5,10 +7,6 @@ fn make_tuple(values: Vec<i32>) -> Tuple {
     let fields: Vec<Field> = values.into_iter().map(Field::new_int).collect();
     Tuple::new(fields)
 }
-
-// ------------------------------------------------------------
-// Construction / getters
-// ------------------------------------------------------------
 
 #[test]
 fn new_tuple_stores_fields_and_not_deleted() {
@@ -28,7 +26,7 @@ fn empty_tuple_is_allowed() {
 #[test]
 fn tuple_size_includes_header_and_all_fields() {
     let tuple = make_tuple(vec![10, 20]);
-    let expected = 1 + 4 + 2 * (1 + 1 + 4 + 4); // type + null + size + int payload
+    let expected = 1 + 4 + 2 * (1 + 1 + 4 + 4);
     assert_eq!(tuple.get_tuple_size(), expected);
 }
 
@@ -39,10 +37,6 @@ fn mark_as_deleted_flips_flag() {
     tuple.mark_as_deleted();
     assert!(tuple.get_is_deleted());
 }
-
-// ------------------------------------------------------------
-// Serialization round-trips
-// ------------------------------------------------------------
 
 #[test]
 fn serialize_deserialize_round_trip() {
@@ -87,25 +81,22 @@ fn serialized_size_matches_actual_buffer_length() {
 
 #[test]
 fn deserialize_rejects_invalid_buffers() {
-    // Too short (needs is_deleted + size = 5 bytes).
+
     assert!(Tuple::deserialize_tuple(&[0]).is_err());
     assert!(Tuple::deserialize_tuple(&[0, 0, 0, 0]).is_err());
 
-    // Size smaller than header.
     let mut buf = make_tuple(vec![1]).serialize_tuple();
     buf[1..5].copy_from_slice(&(3u32).to_le_bytes());
     assert!(Tuple::deserialize_tuple(&buf).is_err());
 
-    // Size larger than buffer.
     let mut buf = make_tuple(vec![1]).serialize_tuple();
     buf[1..5].copy_from_slice(&(999u32).to_le_bytes());
     assert!(Tuple::deserialize_tuple(&buf).is_err());
 
-    // Truncated field payload (size says more than present).
     let buf = Field::new_int(1).serialize_field();
     let mut tuple_buf = Vec::new();
     tuple_buf.push(0);
     tuple_buf.extend_from_slice(&(6 + buf.len() as u32).to_le_bytes());
-    tuple_buf.extend_from_slice(&buf[..3]); // truncated field
+    tuple_buf.extend_from_slice(&buf[..3]);
     assert!(Tuple::deserialize_tuple(&tuple_buf).is_err());
 }

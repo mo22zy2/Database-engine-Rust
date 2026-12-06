@@ -1,3 +1,5 @@
+// Page layer module declarations and public re-exports.
+// Exposes Field, Tuple, Page, and PAGE_SIZE.
 
 pub mod field;
 pub mod tuple;

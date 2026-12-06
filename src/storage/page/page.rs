@@ -1,18 +1,12 @@
+// Page: a 4096-byte storage unit with a header and slot directory.
+// Supports inserting, reading, deleting, and updating tuples.
 
 use super::tuple::Tuple;
-
-// ==========================================
-// Constants
-// ==========================================
 
 pub const PAGE_SIZE: usize = 4096;
 
 const HEADER_SIZE: usize = 20;
 const SLOT_SIZE: usize = 12;
-
-// ==========================================
-// Page Header
-// ==========================================
 
 #[derive(Debug, Clone, Copy)]
 struct PageHeader {
@@ -23,10 +17,6 @@ struct PageHeader {
     offset_pointer: i32,
 }
 
-// ==========================================
-// Slot
-// ==========================================
-
 #[derive(Debug, Clone, Copy)]
 struct Slot {
     offset: i32,
@@ -34,23 +24,11 @@ struct Slot {
     is_deleted: bool,
 }
 
-// ==========================================
-// Page
-// ==========================================
-
 pub struct Page {
     data: [u8; PAGE_SIZE],
 }
 
-// ==========================================
-// Implementation
-// ==========================================
-
 impl Page {
-
-    // ======================================
-    // Constructor
-    // ======================================
 
     pub fn new(page_id: i32) -> Self {
 
@@ -71,10 +49,6 @@ impl Page {
         page
     }
 
-    // ======================================
-    // Read / Write Helpers
-    // ======================================
-
     fn read_i32(&self, offset: usize) -> i32 {
         i32::from_le_bytes(
             self.data[offset..offset + 4]
@@ -87,10 +61,6 @@ impl Page {
         self.data[offset..offset + 4]
             .copy_from_slice(&value.to_le_bytes());
     }
-
-    // ======================================
-    // Header Helpers
-    // ======================================
 
     fn read_header(&self) -> PageHeader {
 
@@ -112,10 +82,6 @@ impl Page {
         self.write_i32(16, header.offset_pointer);
     }
 
-    // ======================================
-    // Slot Helpers
-    // ======================================
-
     fn read_slot(&self, slot_num: usize) -> Slot {
 
         let offset = HEADER_SIZE + slot_num * SLOT_SIZE;
@@ -136,13 +102,8 @@ impl Page {
 
         self.data[offset + 8] = slot.is_deleted as u8;
 
-        // Padding
         self.data[offset + 9..offset + 12].fill(0);
     }
-
-    // ======================================
-    // Getter
-    // ======================================
 
     pub fn get_page_id(&self) -> i32 {
         self.read_header().page_id
@@ -152,40 +113,30 @@ impl Page {
         &self.data
     }
 
-    // ======================================
-    // Insert Tuple
-    // ======================================
-
     pub fn insert_tuple(&mut self, tuple: &Tuple) -> Option<usize> {
 
         let mut header = self.read_header();
 
-        // Calculate tuple size with padding
         let tuple_size = tuple.get_tuple_size();
 
         let allocated_size = (tuple_size + 7) & !7;
 
-        // Number of existing slots
         let num_of_slots = (
             header.num_of_tuples +
             header.num_of_deleted_tuples
         ) as usize;
 
-        // Calculate free space
         let slot_directory_size = num_of_slots * SLOT_SIZE;
 
         let free_space = header.offset_pointer as usize
             - (HEADER_SIZE + slot_directory_size);
 
-        // Check available space
         if free_space < allocated_size + SLOT_SIZE {
             return None;
         }
 
-        // Serialize tuple
         let serialized = tuple.serialize_tuple();
 
-        // Allocate space from the end of page
         header.offset_pointer -= allocated_size as i32;
 
         let tuple_offset = header.offset_pointer as usize;
@@ -193,11 +144,9 @@ impl Page {
         self.data[tuple_offset..tuple_offset + serialized.len()]
             .copy_from_slice(&serialized);
 
-        // Clear padding
         self.data[tuple_offset + serialized.len()
             ..tuple_offset + allocated_size].fill(0);
 
-        // Create slot
         let slot = Slot {
             offset: header.offset_pointer,
             size: allocated_size as i32,
@@ -206,17 +155,12 @@ impl Page {
 
         self.write_slot(num_of_slots, slot);
 
-        // Update header
         header.num_of_tuples += 1;
 
         self.write_header(header);
 
         Some(num_of_slots)
     }
-
-    // ======================================
-    // Get Tuple
-    // ======================================
 
     pub fn get_tuple(&self, slot_num: usize) -> Option<Tuple> {
 
@@ -227,7 +171,6 @@ impl Page {
             header.num_of_deleted_tuples
         ) as usize;
 
-        // Check slot bounds
         if slot_num >= total_slots {
             return None;
         }
@@ -251,7 +194,6 @@ impl Page {
             return None;
         }
 
-        // Deserialize tuple
         let tuple = Tuple::deserialize_tuple(
             &self.data[start..end]
         ).ok()?;
@@ -262,10 +204,6 @@ impl Page {
 
         Some(tuple)
     }
-
-    // ======================================
-    // Delete Tuple
-    // ======================================
 
     pub fn delete_tuple(&mut self, slot_num: usize) -> bool {
 
@@ -302,7 +240,6 @@ impl Page {
             return false;
         }
 
-        // Deserialize existing tuple
         let mut tuple = match Tuple::deserialize_tuple(
             &self.data[start..end]
         ) {
@@ -314,10 +251,8 @@ impl Page {
             return false;
         }
 
-        // Mark tuple as deleted
         tuple.mark_as_deleted();
 
-        // Serialize it back
         let serialized = tuple.serialize_tuple();
 
         if serialized.len() > slot.size as usize {
@@ -329,12 +264,10 @@ impl Page {
         self.data[start..start + serialized.len()]
             .copy_from_slice(&serialized);
 
-        // Mark slot as deleted
         slot.is_deleted = true;
 
         self.write_slot(slot_num, slot);
 
-        // Update header
         header.num_of_tuples -= 1;
         header.num_of_deleted_tuples += 1;
 
@@ -342,10 +275,6 @@ impl Page {
 
         true
     }
-
-    // ======================================
-    // Update Tuple
-    // ======================================
 
     pub fn update_tuple(
         &mut self,
@@ -384,7 +313,6 @@ impl Page {
         let old_size = slot.size as usize;
         let new_size = serialized.len();
 
-        // New tuple fits in old space
         if new_size <= old_size {
 
             self.data[start..end].fill(0);
@@ -394,10 +322,6 @@ impl Page {
 
             return Some(slot_num);
         }
-
-        // New tuple needs more space.
-        // Insert first to avoid losing the old tuple
-        // if the page has no available space.
 
         let new_slot = self.insert_tuple(new_tuple)?;
 

@@ -1,9 +1,7 @@
+// Tuple: a row of typed fields with a soft-delete flag.
+// Handles size calculation, binary serialization, and deserialization.
 
 use super::field::{Field, FieldError};
-
-// ==========================================
-// Tuple Struct
-// ==========================================
 
 #[derive(Debug, Clone)]
 pub struct Tuple {
@@ -12,19 +10,11 @@ pub struct Tuple {
     size: usize,
 }
 
-// ==========================================
-// Tuple Implementation
-// ==========================================
-
 impl Tuple {
-
-    // ======================================
-    // Constructor
-    // ======================================
 
     pub fn new(fields: Vec<Field>) -> Self {
 
-        let mut size = 1 + 4; // is_deleted + size
+        let mut size = 1 + 4;
 
         for field in &fields {
             size += field.get_serialized_size();
@@ -36,10 +26,6 @@ impl Tuple {
             size,
         }
     }
-
-    // ======================================
-    // Getters
-    // ======================================
 
     pub fn get_is_deleted(&self) -> bool {
         self.is_deleted
@@ -55,10 +41,6 @@ impl Tuple {
     pub fn get_tuple_fields(&self) -> &[Field] {
         &self.fields
     }
-
-    // ======================================
-    // Print Tuple
-    // ======================================
 
     pub fn print_tuple(&self) {
 
@@ -78,31 +60,20 @@ impl Tuple {
         println!("--------------");
     }
 
-    // ======================================
-    // Mark as Deleted
-    // ======================================
-
     pub fn mark_as_deleted(&mut self) {
         self.is_deleted = true;
     }
-
-    // ======================================
-    // Serialization
-    // ======================================
 
     pub fn serialize_tuple(&self) -> Vec<u8> {
 
         let mut buffer = Vec::with_capacity(self.size);
 
-        // Serialize is_deleted
         buffer.push(self.is_deleted as u8);
 
-        // Serialize size
         buffer.extend_from_slice(
             &(self.size as u32).to_le_bytes()
         );
 
-        // Serialize fields
         for field in &self.fields {
             buffer.extend_from_slice(
                 &field.serialize_field()
@@ -111,10 +82,6 @@ impl Tuple {
 
         buffer
     }
-
-    // ======================================
-    // Deserialization
-    // ======================================
 
     pub fn deserialize_tuple(
         buffer: &[u8]
@@ -139,7 +106,6 @@ impl Tuple {
         let mut fields = Vec::new();
         let mut offset = 5;
 
-        // Deserialize each field
         while offset < size {
 
             if size - offset < 6 {
